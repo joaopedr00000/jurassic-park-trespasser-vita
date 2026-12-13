@@ -16,8 +16,10 @@ static int s_state, s_reason;
 static unsigned s_requests, s_signals, s_forced, s_close_posted;
 static uint64_t s_request_ms;
 static __thread int t_guest_main;
+#ifndef JPT_VITA_NATIVE
 static struct sigaction s_old_int, s_old_term;
 static int s_signals_installed;
+#endif
 
 static uint64_t now_ms(void) {
     struct timespec ts;
@@ -75,6 +77,7 @@ int lx_shutdown_begin(void) {
 
 void lx_shutdown_stopped(void) { __atomic_store_n(&s_state, LX_STOPPED, __ATOMIC_SEQ_CST); }
 
+#ifndef JPT_VITA_NATIVE
 static void on_signal(int signo) {
     unsigned n = __atomic_add_fetch(&s_signals, 1, __ATOMIC_SEQ_CST);
     lx_shutdown_request(signo == SIGINT ? LX_QUIT_SIGINT : LX_QUIT_SIGTERM);
@@ -101,6 +104,12 @@ void lx_shutdown_restore_signals(void) {
     sigaction(SIGTERM, &s_old_term, NULL);
     s_signals_installed = 0;
 }
+
+#else
+/* Vita has no POSIX process signals; SDL and guest quit paths remain active. */
+int lx_shutdown_install_signals(void) { return 1; }
+void lx_shutdown_restore_signals(void) {}
+#endif
 
 void lx_shutdown_mark_guest_main(void) { t_guest_main = 1; }
 

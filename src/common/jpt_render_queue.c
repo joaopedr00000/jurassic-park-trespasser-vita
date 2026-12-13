@@ -24,6 +24,21 @@ int64_t jpt_rq_now_ns(void) {
     QueryPerformanceCounter(&t);
     return (int64_t)((double)t.QuadPart * 1e9 / (double)f.QuadPart);
 }
+#elif defined(JPT_VITA_NATIVE)
+#include <SDL3/SDL.h>
+#include <pthread.h>
+typedef SDL_Mutex* rq_lock_t;
+typedef SDL_Condition* rq_cond_t;
+typedef pthread_t rq_thread_t;
+static void lock_init(rq_lock_t* l) { *l=SDL_CreateMutex(); }
+static void lock_free(rq_lock_t* l) { SDL_DestroyMutex(*l); }
+static void lock_take(rq_lock_t* l) { SDL_LockMutex(*l); }
+static void lock_give(rq_lock_t* l) { SDL_UnlockMutex(*l); }
+static void cond_init(rq_cond_t* c) { *c=SDL_CreateCondition(); }
+static void cond_free(rq_cond_t* c) { SDL_DestroyCondition(*c); }
+static void cond_wait(rq_cond_t* c, rq_lock_t* l) { SDL_WaitCondition(*c,*l); }
+static void cond_wake_all(rq_cond_t* c) { SDL_BroadcastCondition(*c); }
+int64_t jpt_rq_now_ns(void) { return (int64_t)SDL_GetTicksNS(); }
 #else
 #include <pthread.h>
 #include <time.h>
@@ -161,6 +176,9 @@ jpt_render_queue_t* jpt_rq_create(const jpt_rq_config_t* cfg) {
     lock_init(&q->lock);
     cond_init(&q->work);
     cond_init(&q->done);
+#ifdef JPT_VITA_NATIVE
+    if (!q->lock || !q->work || !q->done) { cond_free(&q->done); cond_free(&q->work); lock_free(&q->lock); free(q); return NULL; }
+#endif
     if (!q->cfg.threaded) {
         q->stats.fallback = JPT_RQ_FALLBACK_DISABLED;
         return q;

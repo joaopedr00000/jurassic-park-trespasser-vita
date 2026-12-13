@@ -168,6 +168,7 @@ add_library(jpt_imgui_linux STATIC ${JPT_IMGUI_DIR}/imgui.cpp ${JPT_IMGUI_DIR}/i
   ${JPT_IMGUI_DIR}/imgui_widgets.cpp)
 target_include_directories(jpt_imgui_linux SYSTEM PUBLIC ${JPT_IMGUI_DIR})
 set_target_properties(jpt_imgui_linux PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_compile_definitions(jpt_imgui_linux PRIVATE IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
 target_compile_options(jpt_imgui_linux PRIVATE -w -fno-exceptions -fno-rtti)
 add_library(jpt_panel_model_linux STATIC src/host/minimap.c src/host/minimap_terrain.c src/host/compass_policy.c src/host/debug_menu_layout.c)
 target_include_directories(jpt_panel_model_linux PUBLIC src/host)
