@@ -6,6 +6,8 @@
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
+#elif defined(JPT_VITA_NATIVE)
+#include <psp2/kernel/threadmgr.h>
 #else
 #include <errno.h>
 #include <time.h>
@@ -74,6 +76,12 @@ void jpt_pacer_sleep_ns(int64_t ns) {
         due.QuadPart = -(LONGLONG)((ns + 99) / 100);
         if (timer && SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) WaitForSingleObject(timer, INFINITE);
         else Sleep((DWORD)((ns + 999999) / 1000000));
+    }
+#elif defined(JPT_VITA_NATIVE)
+    while (ns > 0) {
+        unsigned us = ns > 1000000000LL ? 1000000u : (unsigned)((ns+999)/1000);
+        sceKernelDelayThread(us);
+        ns -= (int64_t)us*1000;
     }
 #else
     {

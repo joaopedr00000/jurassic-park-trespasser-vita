@@ -2,7 +2,7 @@ name: Native Trespasser engine VPK (real guest)
 on:
   push:
     branches: [vita-arm-bringup]
-    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c','src/linux/linux_processor.c','src/linux/linux_hle.c','vita-runtime/guest_memory_segmented.c']
+    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c','src/linux/linux_processor.c','src/linux/linux_hle.c','vita-runtime/guest_memory_segmented.c','src/common/jpt_frame_pacer.c']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
             python3 tools/fetch_pcrecomp.py
             python3 -I tools/fetch_launcher_deps.py
             cmake -S . -B build-vita-engine -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release
-            cmake --build build-vita-engine --parallel 4
+            cmake --build build-vita-engine --parallel 4 -- -k
             unzip -t build-vita-engine/Trespasser-Engine.vpk
           ' 2>&1 | tee native-engine.log
       - uses: actions/upload-artifact@v4
