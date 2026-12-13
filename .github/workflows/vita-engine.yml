@@ -21,7 +21,7 @@ jobs:
             python3 tools/fetch_pcrecomp.py
             python3 -I tools/fetch_launcher_deps.py
             cmake -S . -B build-vita-engine -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release
-            cmake --build build-vita-engine --parallel 4 --target Trespasser-Engine.vpk
+            cmake --build build-vita-engine --parallel 4
             unzip -t build-vita-engine/Trespasser-Engine.vpk
           ' 2>&1 | tee native-engine.log
       - uses: actions/upload-artifact@v4
