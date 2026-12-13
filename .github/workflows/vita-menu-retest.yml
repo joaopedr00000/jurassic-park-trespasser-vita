@@ -1,0 +1,74 @@
+name: Vita3K B2 retest with detected Mesa drivers
+on:
+  push:
+    branches: [vita-arm-bringup]
+    paths: ['.github/workflows/vita-menu-retest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Trespasser-MenuPreview-unvalidated
+          run-id: 49070980958
+          github-token: ${{ github.token }}
+          path: package
+      - name: Verify B2 binary identity
+        run: echo "088c25f036f61baed8119fc55724707133527da89694ccf025c711067f8503f5  package/Trespasser-MenuPreview.vpk" | sha256sum -c -
+      - name: Install Mesa and emulator dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libegl1 libglx-mesa0 mesa-utils libvulkan1 mesa-vulkan-drivers vulkan-tools libasound2t64 libpulse0 libfuse2t64 libxcb-cursor0 libxkbcommon-x11-0 imagemagick
+      - name: Run exact B2 package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/vita3k" "$PWD/smoke-evidence"
+          curl -fL --retry 3 https://github.com/Vita3K/Vita3K/releases/download/continuous/Vita3K-x86_64.AppImage -o "$RUNNER_TEMP/vita3k/Vita3K.AppImage"
+          chmod +x "$RUNNER_TEMP/vita3k/Vita3K.AppImage"
+          export APPIMAGE_EXTRACT_AND_RUN=1 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11
+          export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+          export VPK="$PWD/package/Trespasser-MenuPreview.vpk" EVIDENCE="$PWD/smoke-evidence"
+          icd=$(find /usr/share/vulkan/icd.d -iname '*lvp*.json' -print -quit)
+          if [ -n "$icd" ]; then export VK_DRIVER_FILES="$icd" VK_ICD_FILENAMES="$icd"; fi
+          ls -l /usr/share/vulkan/icd.d | tee "$EVIDENCE/icd.txt"
+          xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX +render -noreset" bash -c '
+            glxinfo -B > "$EVIDENCE/glxinfo.log" 2>&1 || true
+            vulkaninfo --summary > "$EVIDENCE/vulkaninfo.log" 2>&1 || true
+            cat "$EVIDENCE/glxinfo.log" "$EVIDENCE/vulkaninfo.log"
+            for backend in Vulkan OpenGL; do
+              export XDG_DATA_HOME="$RUNNER_TEMP/vita3k/$backend/data" XDG_CONFIG_HOME="$RUNNER_TEMP/vita3k/$backend/config" XDG_CACHE_HOME="$RUNNER_TEMP/vita3k/$backend/cache"
+              mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+              "$RUNNER_TEMP/vita3k/Vita3K.AppImage" --frontend sdl --backend-renderer "$backend" "$VPK" > "$EVIDENCE/$backend.log" 2>&1 &
+              pid=$!
+              for i in $(seq 1 40); do
+                log=$(find "$XDG_DATA_HOME" -name boot.log -path "*/trespasser-vita/*" -print -quit 2>/dev/null || true)
+                if [ -n "$log" ] && grep -q "^MENU_PREVIEW_120_VBLANKS$" "$log"; then
+                  cp "$log" "$EVIDENCE/boot.log"
+                  import -window root "$EVIDENCE/screen.png"
+                  echo "$backend" > "$EVIDENCE/backend.txt"
+                  kill "$pid" 2>/dev/null || true
+                  cat "$EVIDENCE/boot.log"
+                  exit 0
+                fi
+                if ! kill -0 "$pid" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              if [ -n "$log" ]; then cp "$log" "$EVIDENCE/$backend-boot.log"; fi
+              import -window root "$EVIDENCE/$backend-failed.png" || true
+              kill "$pid" 2>/dev/null || true
+              cat "$EVIDENCE/$backend.log"
+            done
+            exit 1
+          '
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Vita3K-B2-retest-evidence
+          path: smoke-evidence/
+          if-no-files-found: warn
