@@ -10,9 +10,19 @@
 #include "jpt_user_data.h"
 #include "jpt_config.h"
 #include "jpt_fs.h"
+#include "guest_abi.h"
 int _newlib_heap_size_user=192*1024*1024;
 #define ROOT "ux0:data/trespasser-vita"
-static void frame_hook(unsigned n,void*u){(void)u;if(n==1||n==120)lx_log("vita","ENGINE_FRAME %u",n);}
+static unsigned menu_frames;
+static void frame_hook(unsigned n,void*u){
+    (void)u;
+    if(n==1||n==120)lx_log("vita","ENGINE_FRAME %u",n);
+    guest_ui_view_t view;
+    if(guest_ui_probe(&view)&&view.kind==GUEST_WND_MAIN_MENU){
+        if(++menu_frames==1||menu_frames==120)
+            lx_log("vita","ORIGINAL_MAIN_MENU frame=%u count=%u vtable=%08x",n,menu_frames,view.top_vtable);
+    }
+}
 int main(int argc,char**argv){
     (void)argc;(void)argv;
     jpt_make_dirs(ROOT);jpt_make_dirs(ROOT "/logs");jpt_make_dirs(ROOT "/user_data");jpt_make_dirs(ROOT "/user_data/saves");jpt_make_dirs(ROOT "/user_data/cache");
