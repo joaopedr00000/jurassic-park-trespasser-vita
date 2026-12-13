@@ -88,6 +88,8 @@ int gm_region(uint32_t va,uint32_t*lo,uint32_t*size,const char**tag){
     hos_rdlock(&s_lock);int i=find_region(va);if(i>=0){if(lo)*lo=(uint32_t)s_rgn[i].lo;if(size)*size=(uint32_t)(s_rgn[i].hi-s_rgn[i].lo);if(tag)*tag=s_rgn[i].tag;}hos_unlock_rd(&s_lock);return i>=0;
 }
 int gm_region_count(void){return s_nrgn;}
+uint32_t jpt_vita_guest_budget(void){return JPT_GUEST_BUDGET;}
+uint32_t jpt_vita_guest_free(void){hos_rdlock(&s_lock);uint32_t n=(uint32_t)(JPT_GUEST_BUDGET-s_bytes);hos_unlock_rd(&s_lock);return n;}
 static void* raw(uint32_t va,uint32_t len){
     int i=find_region(va);if(i<0||!len||(uint64_t)va+len>s_rgn[i].hi)return NULL;
     return s_rgn[i].data+(size_t)(va-s_rgn[i].lo);

@@ -566,7 +566,11 @@ static uint64_t k_VirtualFree(const uint32_t* a, void* u) {
 
 static uint64_t k_GetSystemInfo(const uint32_t* a, void* u) {
     uint32_t info[9] = { 0 };
+#ifdef JPT_VITA_NATIVE
+    long cpus = 3; /* user cores, without optional CapUnlocker */
+#else
     long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+#endif
     (void)u;
     if (cpus < 1) cpus = 1;
     if (cpus > 32) cpus = 32;
@@ -585,9 +589,14 @@ static uint64_t k_GetSystemInfo(const uint32_t* a, void* u) {
 
 static uint64_t k_GlobalMemoryStatus(const uint32_t* a, void* u) {
     uint32_t m[8] = { 32 };
+#ifdef JPT_VITA_NATIVE
+    extern uint32_t jpt_vita_guest_budget(void), jpt_vita_guest_free(void);
+    uint64_t total=jpt_vita_guest_budget(), free_bytes=jpt_vita_guest_free();
+#else
     long pages = sysconf(_SC_PHYS_PAGES), avail = sysconf(_SC_AVPHYS_PAGES), size = sysconf(_SC_PAGESIZE);
     uint64_t total = pages > 0 && size > 0 ? (uint64_t)pages * (uint64_t)size : 0x40000000ull;
     uint64_t free_bytes = avail > 0 && size > 0 ? (uint64_t)avail * (uint64_t)size : total / 2;
+#endif
     (void)u;
     if (total > 0x7FFF0000ull) total = 0x7FFF0000ull;
     if (free_bytes > total) free_bytes = total;

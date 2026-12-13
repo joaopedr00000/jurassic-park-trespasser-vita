@@ -2,7 +2,7 @@ name: Native Trespasser engine VPK (real guest)
 on:
   push:
     branches: [vita-arm-bringup]
-    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c']
+    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c','src/linux/linux_processor.c','src/linux/linux_hle.c','vita-runtime/guest_memory_segmented.c']
   workflow_dispatch:
 permissions:
   contents: read

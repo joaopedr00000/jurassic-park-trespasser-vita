@@ -3,7 +3,11 @@
  * PentiumPro-compatible, required to start), the clock in MHz at +0x10 and the processor name at +0x14. */
 #include "linux_processor.h"
 
+#ifdef JPT_VITA_NATIVE
+#include <psp2/power.h>
+#else
 #include <cpuid.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 
@@ -17,6 +21,7 @@
 #define NAME_OFFSET 0x14
 #define NAME_MAX 0x40
 
+#ifndef JPT_VITA_NATIVE
 typedef struct {
     unsigned edx_bit;
     uint32_t flag;
@@ -93,6 +98,24 @@ static uint64_t p_bGetProcessorInfo(const uint32_t* a, void* u) {
            (unsigned)rec[4]);
     return gp_copy_out(a[0], rec, sizeof rec) ? 1 : 0;
 }
+
+#else
+/* Report the virtual x86 execution environment expected by the retail binary,
+ * not ARM CPUID feature bits. The translated core supplies conditional moves
+ * and PentiumPro-compatible semantics; do not advertise MMX/SSE. */
+static uint64_t p_bGetProcessorInfo(const uint32_t* a, void* u) {
+    uint32_t rec[RECORD_DWORDS]={0};
+    const char name[]="ARM Cortex-A9 (recompiled x86)";
+    (void)u;
+    rec[0]=rec[1]=0x6Du;rec[2]=0;
+    rec[3]=FLAG_CPUID|FLAG_PPRO_CLASS|FLAG_PPRO_COMPATIBLE|0x10u;
+    int mhz=scePowerGetArmClockFrequency();
+    rec[4]=mhz>0?(uint32_t)mhz:333u;
+    memcpy((char*)rec+NAME_OFFSET,name,sizeof name);
+    lx_log("vita","Processor.dll: virtual PentiumPro compatibility, ARM %u MHz",(unsigned)rec[4]);
+    return gp_copy_out(a[0],rec,sizeof rec)?1:0;
+}
+#endif
 
 static const hle_entry_t k_table[] = { { "processor.dll", "bGetProcessorInfo", p_bGetProcessorInfo, 1, HT_CDECL } };
 
