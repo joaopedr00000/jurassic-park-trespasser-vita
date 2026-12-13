@@ -1,0 +1,25 @@
+name: Vita ARM address translation lab
+on:
+  push:
+    branches: [vita-arm-bringup]
+    paths:
+      - 'vita-lab/**'
+      - '.github/workflows/vita-arm-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native regression and sanitizers
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O2 vita-lab/guest_map.c vita-lab/test_guest_map.c -o /tmp/jpt-map
+          /tmp/jpt-map
+          cc -std=c11 -g -fsanitize=address,undefined vita-lab/guest_map.c vita-lab/test_guest_map.c -o /tmp/jpt-map-san
+          /tmp/jpt-map-san
+      - name: Cortex-A9 freestanding cross-compile (not a VPK)
+        run: |
+          clang --target=armv7a-none-eabi -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=softfp -ffreestanding -std=c11 -Wall -Wextra -Werror -O2 -c vita-lab/guest_map.c -o /tmp/jpt-map.arm.o
+          file /tmp/jpt-map.arm.o
