@@ -92,7 +92,7 @@ static void* raw(uint32_t va,uint32_t len){
     int i=find_region(va);if(i<0||!len||(uint64_t)va+len>s_rgn[i].hi)return NULL;
     return s_rgn[i].data+(size_t)(va-s_rgn[i].lo);
 }
-void* gm_ptr(uint32_t va,uint32_t len){hos_rdlock(&s_lock);void*p=raw(va,len?len:1);hos_unlock_rd(&s_lock);return p;}
+void* gm_ptr(uint32_t va,uint32_t len){return gm_ptr_checked(va,len,0);}
 void* gm_ptr_checked(uint32_t va,uint32_t len,int writable){
     if(!len)len=1;
     hos_rdlock(&s_lock);int i=find_region(va);void*p=NULL;
