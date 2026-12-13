@@ -109,7 +109,11 @@ double fe_host_ms(void) {
 uint32_t fe_host_tick(void) { return (uint32_t)fe_host_ms(); }
 
 int fe_host_cpu_count(void) {
+#ifdef JPT_VITA_NATIVE
+    const long n = 3;
+#else
     const long n = sysconf(_SC_NPROCESSORS_ONLN);
+#endif
     return n < 1 ? 1 : n > 64 ? 64 : (int)n;
 }
 
@@ -118,7 +122,11 @@ int fe_host_file_stamp(const char* path, uint64_t* stamp, uint64_t* size) {
     struct stat st;
     if (!guest_host_path(path, host, sizeof host)) snprintf(host, sizeof host, "%s", path);
     if (stat(host, &st) != 0) return 0;
+#ifdef JPT_VITA_NATIVE
+    *stamp = (uint64_t)st.st_mtime * 1000000000ull;
+#else
     *stamp = (uint64_t)st.st_mtim.tv_sec * 1000000000ull + (uint64_t)st.st_mtim.tv_nsec;
+#endif
     *size = (uint64_t)st.st_size;
     return 1;
 }
@@ -126,6 +134,11 @@ int fe_host_file_stamp(const char* path, uint64_t* stamp, uint64_t* size) {
 const char* fe_host_user_folder(void) { return "D:\\"; }
 
 int fe_host_exe_dir(char* out, size_t cap) {
+#ifdef JPT_VITA_NATIVE
+    const char* root="app0:/";
+    if(strlen(root)>=cap)return 0;
+    strcpy(out,root);return 1;
+#else
     char path[MAX_PATH];
     ssize_t n = readlink("/proc/self/exe", path, sizeof path - 1);
     char* slash;
@@ -137,6 +150,7 @@ int fe_host_exe_dir(char* out, size_t cap) {
     if (strlen(path) >= cap) return 0;
     strcpy(out, path);
     return 1;
+#endif
 }
 
 int fe_host_file_exists(const char* path) {

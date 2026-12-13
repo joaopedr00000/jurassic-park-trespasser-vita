@@ -1,6 +1,10 @@
 #include "target_sync.h"
 
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 #include <emmintrin.h>
+#elif defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 #include <string.h>
 
 void tsync_attach(tsync_t* t) {
@@ -157,6 +161,7 @@ static const uint16_t* copy_row(const uint8_t* copy, long pitch, long y) {
 
 static void fill16(uint16_t* p, size_t n, uint16_t value) {
     size_t i = 0;
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
     if (n >= 16) {
         const __m128i v = _mm_set1_epi16((short)value);
         for (; ((uintptr_t)(p + i) & 15u) && i < n; i++) p[i] = value;
@@ -165,6 +170,10 @@ static void fill16(uint16_t* p, size_t n, uint16_t value) {
             _mm_store_si128((__m128i*)(p + i + 8), v);
         }
     }
+#elif defined(__ARM_NEON)
+    uint16x8_t v=vdupq_n_u16(value);
+    for (; i+8<=n; i+=8) vst1q_u16(p+i,v);
+#endif
     for (; i < n; i++) p[i] = value;
 }
 

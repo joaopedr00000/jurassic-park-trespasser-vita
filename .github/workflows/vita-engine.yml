@@ -2,7 +2,7 @@ name: Native Trespasser engine VPK (real guest)
 on:
   push:
     branches: [vita-arm-bringup]
-    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c','src/linux/linux_processor.c','src/linux/linux_hle.c','vita-runtime/guest_memory_segmented.c','src/common/jpt_frame_pacer.c']
+    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c','src/linux/linux_processor.c','src/linux/linux_hle.c','vita-runtime/guest_memory_segmented.c','src/common/jpt_frame_pacer.c','src/linux/linux_shutdown.c','src/linux/linux_frontend.c','src/host/ddraw/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
             git -C external/pcrecomp checkout --detach 91998d6d1be9482946a23b7f441062e27d88a152
             python3 tools/fetch_pcrecomp.py
             python3 -I tools/fetch_launcher_deps.py
-            cmake -S . -B build-vita-engine -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release
+            cmake -S . -B build-vita-engine -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O1 -DCMAKE_CXX_FLAGS_RELEASE=-O1
             cmake --build build-vita-engine --parallel 4 -- -k
             unzip -t build-vita-engine/Trespasser-Engine.vpk
           ' 2>&1 | tee native-engine.log

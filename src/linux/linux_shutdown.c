@@ -86,7 +86,9 @@ int lx_shutdown_install_signals(void) {
     if (s_signals_installed) return 1;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;
+#ifdef SA_RESTART
     sa.sa_flags = SA_RESTART;
+#endif
     sigemptyset(&sa.sa_mask);
     if (sigaction(SIGINT, &sa, &s_old_int) != 0 || sigaction(SIGTERM, &sa, &s_old_term) != 0) return 0;
     s_signals_installed = 1;

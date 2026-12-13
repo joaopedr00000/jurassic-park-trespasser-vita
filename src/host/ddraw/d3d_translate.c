@@ -2,7 +2,9 @@
 
 #include "d3d11_shaders.h"
 
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 #include <emmintrin.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -416,6 +418,7 @@ void d3dt_convert_row_reference(int format, const void* src, uint32_t* dst, unsi
     }
 }
 
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 static __inline __m128i expand5v(__m128i v) { return _mm_or_si128(_mm_slli_epi16(v, 3), _mm_srli_epi16(v, 2)); }
 static __inline __m128i expand6v(__m128i v) { return _mm_or_si128(_mm_slli_epi16(v, 2), _mm_srli_epi16(v, 4)); }
 static __inline __m128i expand4v(__m128i v) { return _mm_or_si128(_mm_slli_epi16(v, 4), v); }
@@ -467,6 +470,10 @@ static unsigned convert16_sse2(int format, const uint16_t* src, uint32_t* dst, u
     return x;
 }
 
+#else
+static unsigned convert16_sse2(int format,const uint16_t* src,uint32_t* dst,unsigned count,int keyed,uint32_t lo,uint32_t hi){d3dt_convert_row_reference(format,src,dst,count,keyed,lo,hi);return count;}
+#endif
+
 void d3dt_convert_row(int format, const void* src, uint32_t* dst, unsigned count, int keyed, uint32_t key_low,
                       uint32_t key_high) {
     unsigned done = 0;
@@ -514,6 +521,7 @@ unsigned d3dt_black_over_content(const uint16_t* current, const uint16_t* previo
     return n;
 }
 
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 static unsigned lane_count(unsigned mask8) {
     mask8 -= (mask8 >> 1) & 0x55u;
     mask8 = (mask8 & 0x33u) + ((mask8 >> 2) & 0x33u);
@@ -583,6 +591,15 @@ int d3dt_row_span(const uint16_t* current, const uint16_t* pristine, unsigned co
     *end = b;
     return 1;
 }
+
+#else
+unsigned d3dt_overlay_row_sync(const uint16_t* current,uint16_t* keep,unsigned count,uint32_t* out,unsigned long* black){
+ unsigned changed=0;for(unsigned x=0;x<count;x++){uint16_t c=current[x];if(c!=keep[x]){out[x]=rgb565(c);changed++;*black+=c==0;keep[x]=c;}else out[x]=0;}return changed;
+}
+int d3dt_row_span(const uint16_t* current,const uint16_t* pristine,unsigned count,unsigned* first,unsigned* end){
+ unsigned a=0,b=count;while(a<b&&current[a]==pristine[a])a++;if(a==b)return 0;while(b>a&&current[b-1]==pristine[b-1])b--;*first=a;*end=b;return 1;
+}
+#endif
 
 static long scale_floor(long v, unsigned from, unsigned to) { return (long)(((long long)v * to) / from); }
 
@@ -831,6 +848,7 @@ int d3dt_alpha_kind_reference(const uint32_t* bgra, size_t count) {
 }
 
 /* The opaque prefix four texels at a time; the first block with any other alpha continues in the reference loop. */
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 int d3dt_alpha_kind(const uint32_t* bgra, size_t count) {
     size_t i = 0;
     const __m128i full = _mm_set1_epi32(0xFF);
@@ -840,6 +858,10 @@ int d3dt_alpha_kind(const uint32_t* bgra, size_t count) {
     }
     return d3dt_alpha_kind_reference(bgra + i, count - i);
 }
+
+#else
+int d3dt_alpha_kind(const uint32_t* bgra,size_t count){return d3dt_alpha_kind_reference(bgra,count);}
+#endif
 
 static __inline uint32_t argb(uint32_t a, uint32_t r, uint32_t g, uint32_t b) { return a << 24 | r << 16 | g << 8 | b; }
 
@@ -903,6 +925,7 @@ static __inline uint32_t mip_opaque_average(uint32_t t0, uint32_t t1, uint32_t t
  * and a partly transparent one divides by its alpha sum with a reciprocal. */
 /* Four output texels from two rows of eight fully opaque texels: (sum of four + 2) / 4 per channel; any other block
  * stops the vector run. */
+#if defined(__SSE2__) && !defined(JPT_SCALAR_PIXELS)
 static unsigned mip_opaque_sse2(const uint32_t* row0, const uint32_t* row1, uint32_t* out, unsigned dw) {
     const __m128i zero = _mm_setzero_si128(), two = _mm_set1_epi16(2);
     unsigned x = 0;
@@ -925,6 +948,12 @@ static unsigned mip_opaque_sse2(const uint32_t* row0, const uint32_t* row1, uint
     }
     return x;
 }
+
+#else
+static unsigned mip_opaque_sse2(const uint32_t* row0,const uint32_t* row1,uint32_t* out,unsigned dw){
+ unsigned x=0;for(;x<dw;x++){uint32_t a=row0[2*x],b=row0[2*x+1],c=row1[2*x],d=row1[2*x+1];if(((a&b&c&d)>>24)!=255)break;out[x]=mip_opaque_average(a,b,c,d);}return x;
+}
+#endif
 
 static void mip_downsample_impl(const uint32_t* src, unsigned w, unsigned h, int alpha_kind, uint32_t* dst, int simd) {
     unsigned dw = w > 1 ? w / 2 : 1, dh = h > 1 ? h / 2 : 1;
