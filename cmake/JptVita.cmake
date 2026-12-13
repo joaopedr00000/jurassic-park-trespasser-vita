@@ -221,4 +221,5 @@ target_link_libraries(trespasser_vita PRIVATE jpt_vita_guest SceSysmem_stub SceI
 target_link_options(trespasser_vita PRIVATE "-Wl,-T,${CMAKE_SOURCE_DIR}/vita-runtime/sce_gap.ld")
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 vita_create_self(eboot.bin trespasser_vita)
+set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE2=12")
 vita_create_vpk(Trespasser-Engine.vpk JPTV00002 eboot.bin VERSION 00.02 NAME "Trespasser Engine Experimental")

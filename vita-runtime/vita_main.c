@@ -4,6 +4,7 @@
 #include <SDL3/SDL_main.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <psp2/kernel/sysmem.h>
 #include "linux_boot.h"
 #include "linux_log.h"
 #include "linux_settings.h"
@@ -11,7 +12,13 @@
 #include "jpt_config.h"
 #include "jpt_fs.h"
 #include "guest_abi.h"
-int _newlib_heap_size_user=192*1024*1024;
+unsigned int _newlib_heap_size_user=256u*1024u*1024u;
+extern uint32_t jpt_vita_guest_budget(void);
+static void memory_report(void){
+    SceKernelFreeMemorySizeInfo info={0};info.size=sizeof info;
+    int rc=sceKernelGetFreeMemorySize(&info);
+    lx_log("vita","MEMORY heap=%u guest_budget=%u user_free=%d cdram_free=%d query_rc=%d",_newlib_heap_size_user,jpt_vita_guest_budget(),rc>=0?info.size_user:-1,rc>=0?info.size_cdram:-1,rc);
+}
 #define ROOT "ux0:data/trespasser-vita"
 static unsigned menu_frames;
 static void frame_hook(unsigned n,void*u){
@@ -28,6 +35,7 @@ int main(int argc,char**argv){
     jpt_make_dirs(ROOT);jpt_make_dirs(ROOT "/logs");jpt_make_dirs(ROOT "/user_data");jpt_make_dirs(ROOT "/user_data/saves");jpt_make_dirs(ROOT "/user_data/cache");
     lx_log_open(ROOT "/logs",ROOT "/logs/engine-boot.log");
     lx_log("vita","ENGINE_ENTRY native ARMv7 lift116 software renderer");
+    memory_report();
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMEPAD|SDL_INIT_AUDIO)){lx_log("vita","SDL init failed: %s",SDL_GetError());return 1;}
     const char* keys[]={JPT_KEY_RENDERER,JPT_KEY_WINDOW_SIZE,JPT_KEY_SKIP_INTRO};
     const char* vals[]={"software","960x544","on"};

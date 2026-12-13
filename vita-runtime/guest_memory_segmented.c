@@ -11,7 +11,11 @@
 #include "pe_format.h"
 #define MAX_REGIONS 4096
 #ifndef JPT_GUEST_BUDGET
+#ifdef JPT_VITA_NATIVE
+#define JPT_GUEST_BUDGET (192u*1024u*1024u)
+#else
 #define JPT_GUEST_BUDGET (144u*1024u*1024u)
+#endif
 #endif
 typedef struct { uint64_t lo,hi; const char* tag; uint8_t *data,*pages; } region_t;
 static region_t s_rgn[MAX_REGIONS];
