@@ -217,7 +217,13 @@ target_compile_options(jpt_vita_guest PRIVATE ${JPT_LINUX_WARNINGS} ${JPT_LINUX_
 target_link_libraries(jpt_vita_guest PUBLIC jpt_linux_core)
 add_executable(trespasser_vita vita-runtime/vita_main.c)
 target_compile_definitions(trespasser_vita PRIVATE JPT_LINUX_GUEST=1)
-target_link_libraries(trespasser_vita PRIVATE jpt_vita_guest SceSysmem_stub SceIofilemgr_stub SceProcessmgr_stub SceCommonDialog_stub ScePower_stub atomic)
+target_link_libraries(trespasser_vita PRIVATE jpt_vita_guest SceSysmem_stub SceIofilemgr_stub SceProcessmgr_stub SceCommonDialog_stub ScePower_stub)
+# VitaSDK may not ship libatomic. Only link it if the toolchain provides it;
+# unresolved atomic operations must still fail the real executable link.
+find_library(JPT_VITA_ATOMIC_LIBRARY atomic)
+if(JPT_VITA_ATOMIC_LIBRARY)
+  target_link_libraries(trespasser_vita PRIVATE ${JPT_VITA_ATOMIC_LIBRARY})
+endif()
 target_link_options(trespasser_vita PRIVATE "-Wl,-T,${CMAKE_SOURCE_DIR}/vita-runtime/sce_gap.ld")
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 vita_create_self(eboot.bin trespasser_vita)
