@@ -33,11 +33,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/vita3k" "$PWD/smoke-evidence"
           curl -fL --retry 3 https://github.com/Vita3K/Vita3K/releases/download/continuous/Vita3K-x86_64.AppImage -o "$RUNNER_TEMP/vita3k/Vita3K.AppImage"
           chmod +x "$RUNNER_TEMP/vita3k/Vita3K.AppImage"
-          export APPIMAGE_EXTRACT_AND_RUN=1 LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy
+          export APPIMAGE_EXTRACT_AND_RUN=1 LIBGL_ALWAYS_SOFTWARE=1 SDL_AUDIODRIVER=dummy MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+          export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json
           export XDG_DATA_HOME="$RUNNER_TEMP/vita3k/data" XDG_CONFIG_HOME="$RUNNER_TEMP/vita3k/config" XDG_CACHE_HOME="$RUNNER_TEMP/vita3k/cache"
           export VPK="$PWD/build-vita-menu/Trespasser-MenuPreview.vpk" EVIDENCE="$PWD/smoke-evidence"
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            "$RUNNER_TEMP/vita3k/Vita3K.AppImage" --frontend sdl --backend-renderer OpenGL "$VPK" > "$EVIDENCE/emulator.log" 2>&1 &
+            "$RUNNER_TEMP/vita3k/Vita3K.AppImage" --frontend sdl --backend-renderer Vulkan "$VPK" > "$EVIDENCE/emulator.log" 2>&1 &
             pid=$!
             for i in $(seq 1 45); do
               log=$(find "$RUNNER_TEMP/vita3k" "$HOME/.local/share/Vita3K" -name boot.log -path "*/trespasser-vita/*" -print -quit 2>/dev/null || true)
@@ -51,6 +52,7 @@ jobs:
               sleep 1
             done
             kill "$pid" 2>/dev/null || true
+            cat "$EVIDENCE/emulator.log"
             exit 1
           '
       - uses: actions/upload-artifact@v4

@@ -36,7 +36,7 @@ static void rect(int x,int y,int w,int h,uint32_t col) {
 }
 static void label(int x,int y,const char *s,int k,uint32_t color) {
  for(;*s;s++,x+=6*k){int n=*s>='A'&&*s<='Z'?*s-'A':*s>='0'&&*s<='9'?*s-'0'+26:-1;
- if(n>=0)for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyphs[n][j]&(16>>i))rect(x+i*k,y+j*k,k,k,color);
+ if(n>=0){for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyphs[n][j]&(16>>i))rect(x+i*k,y+j*k,k,k,color);}
  else if(*s=='-')rect(x,y+3*k,4*k,k,color);
  }
 }
@@ -109,7 +109,7 @@ int main(void){
  if(sceDisplaySetFrameBuf(&d,SCE_DISPLAY_SETBUF_NEXTFRAME)<0){logline("PRESENT_FAILED\n",0);break;}
  slot^=1;dirty=0;
  }
- sceDisplayWaitVblankStart();
+ if(sceDisplayWaitVblankStart()<0){logline("VBLANK_FAILED\n",0);break;}
  if(++frame==120)logline("MENU_PREVIEW_120_VBLANKS\n",0);
  }
  logline("MENU_PREVIEW_EXIT\n",0);sceDisplaySetFrameBuf(NULL,SCE_DISPLAY_SETBUF_NEXTFRAME);sceDisplayWaitVblankStart();sceKernelFreeMemBlock(mem);free(bg);sceKernelExitProcess(0);return 0;
