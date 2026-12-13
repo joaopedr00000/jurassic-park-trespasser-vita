@@ -1,0 +1,23 @@
+name: Actual lift116 ARM runtime gate
+on:
+  push:
+    branches: [vita-arm-bringup]
+    paths: ['vita-runtime/**','.github/workflows/vita-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build segmented memory and original game lifts
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace vitasdk/vitasdk:2026.08 sh -ec 'bash vita-runtime/build.sh' 2>&1 | tee runtime-build.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ARM-runtime-build-log
+          path: runtime-build.log
