@@ -1,0 +1,37 @@
+name: Native Trespasser engine VPK (real guest)
+on:
+  push:
+    branches: [vita-arm-bringup]
+    paths: ['cmake/JptVita.cmake','vita-runtime/vita_*.c','vita-runtime/sce_gap.ld','.github/workflows/vita-engine.yml','src/linux/linux_lift.c']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and compile native engine
+        shell: bash
+        run: |
+          docker run --rm -v "$PWD:/workspace" -w /workspace vitasdk/vitasdk:2026.08 bash -ec '
+            git clone --filter=blob:none https://github.com/sp00nznet/pcrecomp external/pcrecomp
+            git -C external/pcrecomp checkout --detach 91998d6d1be9482946a23b7f441062e27d88a152
+            python3 tools/fetch_pcrecomp.py
+            python3 -I tools/fetch_launcher_deps.py
+            cmake -S . -B build-vita-engine -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_BUILD_TYPE=Release
+            cmake --build build-vita-engine --parallel 4 --target Trespasser-Engine.vpk
+            unzip -t build-vita-engine/Trespasser-Engine.vpk
+          ' 2>&1 | tee native-engine.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-engine-build-log
+          path: native-engine.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Trespasser-Engine-unvalidated
+          path: build-vita-engine/Trespasser-Engine.vpk
+          if-no-files-found: error

@@ -1,6 +1,8 @@
 # The lifted builds are project artifacts: lifts/<lift>.tar.xz named by lifts/manifest.json (tools/lifts.py). Unpacking
 # them into src/recomp/<gen dir> needs no game file and no original executable.
-set(JPT_LIFT_IDS lift116 lift_es117 lift_ptbr117)
+if(NOT DEFINED JPT_LIFT_IDS)
+  set(JPT_LIFT_IDS lift116 lift_es117 lift_ptbr117)
+endif()
 
 # Archive members carry a fixed time of 0, older than every object already built: a file whose content changed is
 # touched, so the build recompiles it, and one that did not is left alone.

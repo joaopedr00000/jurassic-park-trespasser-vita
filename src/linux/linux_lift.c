@@ -44,6 +44,7 @@ static int fill(jpt_lift_t lift, lx_lift_t* out) {
         out->selfmod = (lx_table_t){ (const lx_entry_t*)(const void*)lift116_selfmod_dispatch_table,
                                      lift116_selfmod_dispatch_count };
         break;
+#ifndef JPT_VITA_NATIVE
     case JPT_LIFT_ES117:
         out->id = "lift_es117";
         out->meta = &lift_es117_meta;
@@ -59,6 +60,7 @@ static int fill(jpt_lift_t lift, lx_lift_t* out) {
         out->selfmod = (lx_table_t){ (const lx_entry_t*)(const void*)lift_ptbr117_selfmod_dispatch_table,
                                      lift_ptbr117_selfmod_dispatch_count };
         break;
+#endif
     default: return 0;
     }
     out->modules = msvcirt_modules(&out->module_count);
