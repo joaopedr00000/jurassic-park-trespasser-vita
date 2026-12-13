@@ -1,0 +1,33 @@
+name: Segmented memory integration with original Linux HLE
+on:
+  push:
+    branches: [vita-arm-bringup]
+    paths: ['.github/workflows/vita-hle.yml','cmake/JptLinux.cmake']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned dependencies
+        run: |
+          git clone --filter=blob:none https://github.com/sp00nznet/pcrecomp external/pcrecomp
+          git -C external/pcrecomp checkout --detach 91998d6d1be9482946a23b7f441062e27d88a152
+          python3 tools/fetch_pcrecomp.py
+          python3 -I tools/fetch_launcher_deps.py
+      - name: Compile actual HLE and run existing suites
+        run: |
+          cmake -S . -B build-hle -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DJPT_SEGMENTED_GUEST=ON -DJPT_LINUX_LIFTED=OFF -DJPT_LINUX_LAUNCHER=OFF -DJPT_LINUX_SDL_VIDEO=OFF 2>&1 | tee configure-hle.log
+          cmake --build build-hle --parallel 4 --target linux_call_spine_tests linux_hle_tests linux_ddraw_tests 2>&1 | tee build-hle.log
+          ctest --test-dir build-hle --output-on-failure -R '^(linux_call_spine_tests|linux_hle_tests|linux_ddraw_tests)$' 2>&1 | tee test-hle.log
+          grep -q '100% tests passed' test-hle.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HLE-integration-logs
+          path: '*-hle.log'
+          if-no-files-found: warn

@@ -68,10 +68,26 @@ else()
 endif()
 add_subdirectory("${CMAKE_SOURCE_DIR}/external/SDL" "${CMAKE_BINARY_DIR}/SDL" EXCLUDE_FROM_ALL)
 
-add_library(jpt_host64 STATIC
-  src/host64/guest_memory.c src/host64/guest_ptr.c src/host64/guest_thunks.c src/host64/host_os_posix.c)
+option(JPT_SEGMENTED_GUEST "Exercise the Vita guest memory backend in the existing Linux HLE" OFF)
+if(JPT_SEGMENTED_GUEST)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set(JPT_SEGMENTED_INCLUDE "${CMAKE_BINARY_DIR}/segmented-include")
+  execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/vita-runtime/patch_header.py"
+    "${PCRECOMP}/runtime/recomp32/recomp_types.h" "${JPT_SEGMENTED_INCLUDE}/recomp_types.h"
+    COMMAND_ERROR_IS_FATAL ANY)
+  include_directories(BEFORE "${JPT_SEGMENTED_INCLUDE}")
+  add_compile_definitions(JPT_VITA_SEGMENTED=1)
+  add_library(jpt_host64 STATIC vita-runtime/guest_memory_segmented.c vita-runtime/guest_ptr_segmented.c
+    src/host64/guest_thunks.c vita-runtime/host_lock.c)
+else()
+  add_library(jpt_host64 STATIC
+    src/host64/guest_memory.c src/host64/guest_ptr.c src/host64/guest_thunks.c src/host64/host_os_posix.c)
+endif()
 target_include_directories(jpt_host64 PUBLIC src/host64 ${PCRECOMP}/runtime/win32hle)
 target_compile_options(jpt_host64 PRIVATE ${JPT_LINUX_WARNINGS})
+if(JPT_SEGMENTED_GUEST)
+  target_compile_options(jpt_host64 PRIVATE -Wno-error=misleading-indentation)
+endif()
 target_link_libraries(jpt_host64 PUBLIC Threads::Threads)
 
 # The window icon, embedded so the executable needs no icon theme or AppImage integration (packaging/icons/app-icon-256.png).
